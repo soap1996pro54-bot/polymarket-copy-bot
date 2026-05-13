@@ -1,0 +1,21 @@
+services:
+  copybot:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: polymarket-copy-bot:latest
+    container_name: polymarket-copy-bot
+    restart: unless-stopped
+    volumes:
+      - ../config.yaml:/app/config.yaml:ro
+      - ../.env:/app/.env:ro
+      - ../data:/app/data
+    environment:
+      # Override LOG_LEVEL here without touching the .env on disk.
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    # Bot doesn't expose any ports; all I/O is outbound HTTPS.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"

@@ -1,0 +1,101 @@
+# =====================================================================
+# Polymarket Copy-Bot — strategy & risk configuration
+#
+# Copy to config.yaml and tweak. All values below are sane defaults for
+# copying @climatologist with a ~$1-2K bankroll. See README for guidance.
+# =====================================================================
+
+# ---- Target trader -----------------------------------------------------
+target:
+  # Public Polymarket display name (informational only).
+  username: "climatologist"
+
+  # Proxy-wallet address of the trader we're copying. Resolve via the
+  # /profile or by reading the network requests on a polymarket.com
+  # profile page. This is the address used as `user=` in /activity calls.
+  wallet: "0xd06f9b9147113082f59289e8c0354a08fa306719"
+
+# ---- Polling -----------------------------------------------------------
+polling:
+  # How often to poll /activity (seconds). climatologist trades ~300/day,
+  # so 5-15s catches everything without hammering the API.
+  interval_seconds: 8
+
+  # How many records to pull per poll. 100 is the default API limit and
+  # enough headroom for catch-up after a short outage.
+  batch_size: 100
+
+  # Activity types we react to. TRADE = open/close, REDEEM = market
+  # resolved (so we can also redeem our shares).
+  activity_types: ["TRADE", "REDEEM"]
+
+# ---- Filters: which of the target's trades we mirror -------------------
+filters:
+  # Skip everything below this USDC notional. climatologist's median trade
+  # is $0.84 and 53 % of his trades are < $1 — copying them is killed by
+  # spreads/fees. Raise to $2-5 if you have a smaller bankroll.
+  min_trade_usdc: 1.0
+
+  # Cap on a single mirrored trade. Hard safety brake.
+  max_trade_usdc: 50.0
+
+  # Only mirror BUY (entries). climatologist's SELL ratio is ~20 %, mostly
+  # closing winners. Set this to ["BUY", "SELL"] to mirror exits too.
+  sides: ["BUY"]
+
+  # Maximum price-deviation between his fill price and the current best
+  # ask. If the market moved more than this since he traded, skip — the
+  # edge is gone.
+  max_slippage: 0.05  # 5 cents (Polymarket prices are 0-1)
+
+  # Only mirror trades that happened within this many seconds. Older
+  # trades found during back-fill are ignored.
+  max_age_seconds: 300  # 5 minutes
+
+# ---- Position sizing ---------------------------------------------------
+sizing:
+  # How to translate the target's USDC notional into ours.
+  #
+  #   "match"   — copy the same USDC amount (e.g. he buys $5 → we buy $5)
+  #   "scale"   — multiply by `scale_factor` (e.g. 0.5 = half his size)
+  #   "fixed"   — always trade `fixed_usdc`, regardless of his size
+  mode: "match"
+  scale_factor: 1.0
+  fixed_usdc: 2.0
+
+# ---- Risk management ---------------------------------------------------
+risk:
+  # Stop opening new positions when this many are open. climatologist
+  # carries 100+ open positions; we cap exposure smaller.
+  max_open_positions: 50
+
+  # Total USDC we are willing to commit per UTC day. Bot sleeps until
+  # midnight UTC after hitting this.
+  max_daily_spend_usdc: 200.0
+
+  # Total notional at risk across all open positions. Hard cap.
+  max_total_exposure_usdc: 1500.0
+
+  # Minimum free USDC balance to keep as buffer (for gas, slippage).
+  min_balance_buffer_usdc: 50.0
+
+# ---- Auto-redeem -------------------------------------------------------
+redeem:
+  # When the target redeems a winning market, mirror the redeem on our
+  # side too. Without this our winning shares would just sit as 100¢
+  # tokens that need manual redemption.
+  enabled: true
+  # Cooldown after a target redeem before we attempt ours, to make sure
+  # the resolution has propagated on-chain.
+  delay_seconds: 60
+
+# ---- Hosts (rarely needs changing) ------------------------------------
+hosts:
+  data_api: "https://data-api.polymarket.com"
+  clob_api: "https://clob.polymarket.com"
+  gamma_api: "https://gamma-api.polymarket.com"
+
+# ---- Database ----------------------------------------------------------
+database:
+  # Path to SQLite file (relative to project root or absolute).
+  path: "data/copybot.sqlite"
