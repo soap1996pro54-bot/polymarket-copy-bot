@@ -1,0 +1,33 @@
+[Unit]
+Description=Polymarket copy-trading bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# --- Edit these three lines for your install ---
+User=ubuntu
+WorkingDirectory=/home/ubuntu/polymarket-copy-bot
+ExecStart=/home/ubuntu/polymarket-copy-bot/.venv/bin/copybot \
+    --config /home/ubuntu/polymarket-copy-bot/config.yaml \
+    --env-file /home/ubuntu/polymarket-copy-bot/.env \
+    --log-file /home/ubuntu/polymarket-copy-bot/data/copybot.log
+# ------------------------------------------------
+
+Restart=on-failure
+RestartSec=10s
+# Don't bring down the bot for a transient network blip.
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+# Light hardening.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=read-only
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+RestrictRealtime=true
+
+[Install]
+WantedBy=multi-user.target
